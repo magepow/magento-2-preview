@@ -2,13 +2,20 @@
 
 namespace Magepow\Preview\Block\Adminhtml\Helper\Category\Product;
 
-use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
+use Magepow\Preview\Model\ProductPreview;
+use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Magento\Framework\App\ObjectManager;
 
 class PreviewUrl extends \Magento\Backend\Block\Widget\Grid\Column\Renderer\AbstractRenderer
 {
+
+    /**
+     * @var ProductPreview
+     */
+    protected $productPreview;
 
     /**
      * @var ProductRepositoryInterface
@@ -34,8 +41,11 @@ class PreviewUrl extends \Magento\Backend\Block\Widget\Grid\Column\Renderer\Abst
         \Magento\Backend\Block\Context $context,
         StoreManagerInterface $storeManager,
         ProductRepositoryInterface $productRepository,
-        array $data = []
+        array $data = [],
+        ?ProductPreview $productPreview = null
     ) {
+        $this->productPreview = $productPreview ?: ObjectManager::getInstance()->get(ProductPreview::class);
+
         parent::__construct($context, $data);
         $this->storeManager = $storeManager;
         $this->productRepository  = $productRepository;
@@ -55,13 +65,10 @@ class PreviewUrl extends \Magento\Backend\Block\Widget\Grid\Column\Renderer\Abst
         if ($this->disablePreview($row)) {
             return '';
         }
-        if (!$storeId) {
-            // $storeId = $this->storeManager->getStore()->getId();
-            $storeId = $this->storeManager->getDefaultStoreView()->getId();
+        $productURL = $this->productPreview->getUrlById($productId, (int) $storeId);
+        if (!$productURL) {
+            return '';
         }
-
-        $product   = $this->productRepository->getById($productId, false, $storeId);
-        $productURL = $product->setStoreId($storeId)->getUrlModel()->getUrlInStore($product, ['_escape' => true]);
         return html_entity_decode('<a target="_blank" class="product_preview_' . $productId . '" href="' . $productURL . '">' . __('Preview') . '</a><script>document.querySelector(".product_preview_' . $productId . '").addEventListener("click", function (e) {e.stopPropagation();});</script>');
     }
 

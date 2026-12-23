@@ -4,9 +4,24 @@ namespace Magepow\Preview\Block\Adminhtml\Product;
 
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
+use Magento\Framework\Registry;
+use Magento\Framework\View\Element\UiComponent\Context;
+use Magepow\Preview\Model\ProductPreview;
+use Magento\Framework\App\ObjectManager;
 
 class PreviewButton extends \Magento\Catalog\Block\Adminhtml\Product\Edit\Button\Generic
 {
+
+    /**
+     * @var ProductPreview
+     */
+    protected $productPreview;
+
+    public function __construct(Context $context, Registry $registry, ?ProductPreview $productPreview = null)
+    {
+        $this->productPreview = $productPreview ?: ObjectManager::getInstance()->get(ProductPreview::class);
+        parent::__construct($context, $registry);
+    }
 
     private function disablePreview()
     {
@@ -22,14 +37,13 @@ class PreviewButton extends \Magento\Catalog\Block\Adminhtml\Product\Edit\Button
         }
         $product = $this->getProduct();
         if($product){
-            $previewProduct =  clone $product;
-            $storeId    =  (int)$this->context->getRequestParam('store');
-            if (!$storeId) {
-                $storeManager = \Magento\Framework\App\ObjectManager::getInstance()
-                                ->create(\Magento\Store\Model\StoreManagerInterface::class);
-                $storeId = $storeManager->getDefaultStoreView()->getId();
+            $previewUrl = $this->productPreview->getUrl(
+                $product,
+                (int) $this->context->getRequestParam('store')
+            );
+            if (!$previewUrl) {
+                return [];
             }
-            $previewUrl = $previewProduct->setStoreId($storeId)->getUrlModel()->getUrlInStore($previewProduct, ['_escape' => true]);
             return [
                 'label' => __('Preview'),
                 'class' => 'action-secondary preview',

@@ -5,10 +5,12 @@ namespace Magepow\Preview\Ui\Component\Listing\Column;
 use Magento\Framework\View\Element\UiComponent\ContextInterface;
 use Magento\Framework\View\Element\UiComponentFactory;
 use Magento\Ui\Component\Listing\Columns\Column;
-use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
+use Magepow\Preview\Model\ProductPreview;
+use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Magento\Framework\App\ObjectManager;
 
 class PreviewUrl extends Column
 {
@@ -18,6 +20,11 @@ class PreviewUrl extends Column
         return $item['status'] == Status::STATUS_DISABLED
             || $item['visibility'] == Visibility::VISIBILITY_NOT_VISIBLE;
     }
+
+    /**
+     * @var ProductPreview
+     */
+    protected $productPreview;
 
     /**
      * @var ProductRepositoryInterface
@@ -35,10 +42,13 @@ class PreviewUrl extends Column
         ProductRepositoryInterface $productRepository,
         StoreManagerInterface $storeManager,
         array $components = [],
-        array $data = []
+        array $data = [],
+        ?ProductPreview $productPreview = null
     ) {
         $this->productRepository = $productRepository;
         $this->storeManager = $storeManager;
+
+        $this->productPreview = $productPreview ?: ObjectManager::getInstance()->get(ProductPreview::class);
 
         parent::__construct($context, $uiComponentFactory, $components, $data);
     }
@@ -50,13 +60,10 @@ class PreviewUrl extends Column
                     $name = $this->getData('name');
                     $productId = $item['entity_id'];
                     $storeId   = (int) $this->getContext()->getRequestParam('store');
-                    if (!$storeId) {
-                        // $storeId = $this->storeManager->getStore()->getId();
-                        $storeId = $this->storeManager->getDefaultStoreView()->getId();
+                    $productURL = $this->productPreview->getUrlById($productId, $storeId);
+                    if (!$productURL) {
+                        continue;
                     }
-
-                    $product   = $this->productRepository->getById($productId, false, $storeId);
-                    $productURL = $product->setStoreId($storeId)->getUrlModel()->getUrlInStore($product, ['_escape' => true]);
                     $item[$name] = html_entity_decode('<a target="_blank" class="product_preview_' . $productId . '" href="' . $productURL . '">' . __('Preview') . '</a><script>document.querySelector(".product_preview_' . $productId . '").addEventListener("click", function (e) {e.stopPropagation();});</script>');
                 }
             }
